@@ -22,6 +22,10 @@ import { Spinner } from './components/Spinner.js';
 import { CommandSuggestions } from './components/CommandSuggestions.js';
 import { ReconfigurePrompt } from './components/ReconfigurePrompt.js';
 import { ErrorBoundary } from './components/ErrorBoundary.js';
+import { ChoicePrompt } from './components/ChoicePrompt.js';
+import { LlamaSetupPrompt } from './components/LlamaSetupPrompt.js';
+import { formatModelSize } from './commands/models.js';
+import { findLlamaServer, LlamaServerNotFoundError, localModelsDirectory, type LocalModel } from '../providers/local-models.js';
 import { RunningToolCall } from './components/ToolLine.js';
 import type { KeyMeta } from './components/MultilineInput.js';
 import { stashDiff } from './diff-stash.js';
@@ -30,6 +34,7 @@ import {
   saveConfig,
   clearConfigCache,
   DEFAULT_CONFIG,
+  saveProjectLlamaConfig,
   type NanoConfig,
 } from '../config.js';
 
@@ -60,6 +65,14 @@ export function App({ firstRun = false }: AppProps) {
   const [reconfigureMode, setReconfigureMode] = useState(false);
   const [existingConfig, setExistingConfig] = useState<NanoConfig | null>(null);
   const [providerKey, setProviderKey] = useState(0);
+  const [modelPicker, setModelPicker] = useState<{
+    models: LocalModel[]; current?: string; resolve: (value: string | null) => void;
+  } | null>(null);
+  const [llamaSetup, setLlamaSetup] = useState<{
+    reason: string; resolve: (ready: boolean) => void;
+  } | null>(null);
+  const modalOpen = modelPicker !== null || llamaSetup !== null;
+  const checkingServer = useRef<Promise<boolean> | null>(null);
   const [compactThreshold, setCompactThreshold] = useState<number | null>(0.75);
   const [placeholder] = useState(
     () => PLACEHOLDERS[Math.floor(Math.random() * PLACEHOLDERS.length)],
@@ -68,6 +81,39 @@ export function App({ firstRun = false }: AppProps) {
   const providerLabel = useProvider(providerKey);
 
   const stream = useAgentStream({ cwd, providerLabel, currentSession, setCurrentSession });
+  const ensureLlamaServer = useCallback((): Promise<boolean> => {
+    if (checkingServer.current) return checkingServer.current;
+    const checking = (async () => {
+      const config = await loadConfig(cwd);
+      try {
+        const executable = await findLlamaServer(config.provider?.['llama.cpp']?.serverPath, process.env, cwd);
+        if (!config.provider?.['llama.cpp']?.serverPath) {
+          await saveProjectLlamaConfig(cwd, { serverPath: executable }, false);
+        }
+        return true;
+      } catch (error) {
+        if (!(error instanceof LlamaServerNotFoundError)) throw error;
+        return new Promise<boolean>((resolve) => setLlamaSetup({ reason: error.message, resolve }));
+      }
+    })();
+    checkingServer.current = checking;
+    const clear = () => {
+      if (checkingServer.current === checking) checkingServer.current = null;
+    };
+    void checking.then(clear, clear);
+    return checking;
+  }, [cwd]);
+
+  useEffect(() => {
+    if (firstRun) return;
+    let live = true;
+    void loadConfig(cwd).then(async (config) => {
+      if (live && config.provider?.active === 'llama.cpp') await ensureLlamaServer();
+    }).catch((error: unknown) => {
+      if (live) stream.appendLines({ kind: 'error', text: error instanceof Error ? error.message : String(error) });
+    });
+    return () => { live = false; };
+  }, [cwd, firstRun, ensureLlamaServer]);
   const runningToolName =
     stream.runningTools.at(-1)?.name ?? stream.activeTool?.name ?? null;
   const thinkingPhrase = useThinkingPhrase(stream.busy, runningToolName);
@@ -146,6 +192,7 @@ export function App({ firstRun = false }: AppProps) {
   // Approval and global escape live above the input — they fire even while the
   // multiline input is hidden.
   useInput((ch, key) => {
+    if (modalOpen || reconfigureMode) return;
     if (pending) {
       const options = approvalOptions(pending.req);
       const n = options.length;
@@ -228,7 +275,7 @@ export function App({ firstRun = false }: AppProps) {
 
   const onSubmit = async (text: string) => {
     // While a turn runs the draft stays in the box; enter sends it afterwards.
-    if (!text.trim() || stream.busy || reconfigureMode) return;
+    if (!text.trim() || stream.busy || reconfigureMode || modalOpen) return;
     const trimmed = text.trim();
     setInput('');
     setShowShortcuts(false);
@@ -246,6 +293,10 @@ export function App({ firstRun = false }: AppProps) {
         setBusy: stream.setBusy,
         setCodemapProgress,
         registerAbort,
+        refreshProvider: () => setProviderKey((key) => key + 1),
+        chooseLocalModel: (models, current) => new Promise((resolve) =>
+          setModelPicker({ models, current, resolve })),
+        ensureLlamaServer,
         enterReconfigure,
         exit,
       },
@@ -267,6 +318,12 @@ export function App({ firstRun = false }: AppProps) {
       kind: 'notice',
       text: `configuration saved · now using ${newLabel}`,
     });
+    if (config.provider?.active === 'llama.cpp') {
+      try { await ensureLlamaServer(); }
+      catch (error) {
+        stream.appendLines({ kind: 'error', text: error instanceof Error ? error.message : String(error) });
+      }
+    }
   };
 
   const handleReconfigureCancel = () => {
@@ -311,6 +368,35 @@ export function App({ firstRun = false }: AppProps) {
 
         {pending ? (
           <ApprovalPrompt request={pending.req} selected={approvalIndex} />
+        ) : llamaSetup ? (
+          <LlamaSetupPrompt
+            cwd={cwd}
+            reason={llamaSetup.reason}
+            onComplete={(ready) => {
+              const resolve = llamaSetup.resolve;
+              setLlamaSetup(null);
+              resolve(ready);
+            }}
+          />
+        ) : modelPicker ? (
+          <ChoicePrompt
+            title="Choose a local GGUF model"
+            detail={localModelsDirectory(cwd)}
+            choices={modelPicker.models.map((model, index) => ({
+              value: String(index + 1),
+              label: `${index + 1}. ${model.name} - ${formatModelSize(model.size)}${model.modelId === modelPicker.current ? ' (configured)' : ''}`,
+            }))}
+            onChoose={(model) => {
+              const resolve = modelPicker.resolve;
+              setModelPicker(null);
+              resolve(model);
+            }}
+            onCancel={() => {
+              const resolve = modelPicker.resolve;
+              setModelPicker(null);
+              resolve(null);
+            }}
+          />
         ) : reconfigureMode && existingConfig ? (
           <ReconfigurePrompt
             existingConfig={existingConfig}

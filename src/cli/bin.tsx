@@ -8,6 +8,7 @@ import { getConfigPath, loadConfig } from '../config.js';
 import { setTheme } from './theme.js';
 import { App } from './App.js';
 import { Banner } from './components/Banner.js';
+import { shutdownManagedLocalModel } from '../providers/local-models.js';
 
 if (!process.stdin.isTTY) {
   const hint =
@@ -79,7 +80,7 @@ process.stdout.write('\x1b[?2004h');
 const cleanup = async () => {
   process.stdout.write('\x1b[?2004l');
   app.unmount();
-  await shutdownMcp();
+  await Promise.all([shutdownMcp(), shutdownManagedLocalModel()]);
   process.exit(0);
 };
 process.on('SIGINT', cleanup);

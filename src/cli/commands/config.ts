@@ -28,6 +28,9 @@ function formatConfig(config: NanoConfig): string {
       lines.push(`  llama.cpp:`);
       lines.push(`    baseURL: ${config.provider['llama.cpp'].baseURL}`);
       lines.push(`    model: ${config.provider['llama.cpp'].model}`);
+      if (config.provider['llama.cpp'].serverPath) {
+        lines.push(`    serverPath: ${config.provider['llama.cpp'].serverPath}`);
+      }
     }
     if (config.provider.remote) {
       lines.push(`  remote:`);

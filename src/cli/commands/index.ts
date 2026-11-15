@@ -13,6 +13,7 @@ import { themeCommand } from './theme.js';
 import { reconfigureCommand } from './reconfigure.js';
 import { hashMemoryCommand, memoryCommand, rememberCommand } from './memory.js';
 import { makeHelpCommand } from './help.js';
+import { modelsCommand } from './models.js';
 
 export type { CommandContext, SlashCommand };
 
@@ -31,6 +32,7 @@ const baseCommands: SlashCommand[] = [
   toolsCommand,
   themeCommand,
   reconfigureCommand,
+  modelsCommand,
   memoryCommand,
   rememberCommand,
   hashMemoryCommand,

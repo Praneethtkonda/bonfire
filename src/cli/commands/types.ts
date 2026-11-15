@@ -21,6 +21,9 @@ export interface CommandContext {
    * instead of just clearing the busy flag.
    */
   registerAbort: (abort: (() => void) | null) => void;
+  refreshProvider: () => void;
+  chooseLocalModel: (models: import('../../providers/local-models.js').LocalModel[], current?: string) => Promise<string | null>;
+  ensureLlamaServer: () => Promise<boolean>;
   enterReconfigure: () => void;
   exit: () => void;
 }

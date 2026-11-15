@@ -14,6 +14,7 @@ describe('suggestCommands', () => {
     expect(triggers).toContain('/codemap');
     expect(triggers).toContain('/sessions');
     expect(triggers).toContain('/reconfigure');
+    expect(triggers).toContain('/models');
   });
 
   it('filters by prefix', () => {

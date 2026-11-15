@@ -107,6 +107,8 @@ export interface OllamaProviderConfig {
 export interface LlamaCppProviderConfig {
   baseURL?: string;
   model?: string;
+  /** Optional path to llama-server; guided setup persists it project-locally. */
+  serverPath?: string;
   apiKey?: string;
   headers?: Record<string, string>;
 }
@@ -273,6 +275,48 @@ export async function saveConfig(config: NanoConfig): Promise<void> {
   cached = null;
 }
 
+/** Save only the active llama.cpp selection to the project config. */
+export async function saveProjectLlamaConfig(
+  cwd: string,
+  llama: NonNullable<ProviderConfig['llama.cpp']>,
+  activate = true,
+): Promise<void> {
+  const path = getProjectConfigPath(cwd);
+  let existing: Partial<NanoConfig> = {};
+  try {
+    existing = JSON.parse(await readFile(path, 'utf-8')) as Partial<NanoConfig>;
+  } catch (error) {
+    if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) {
+      throw new Error(
+        `Could not read project config at ${path}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
+  }
+  const provider = existing.provider ?? {};
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(
+    path,
+    JSON.stringify(
+      {
+        ...existing,
+        provider: {
+          ...provider,
+          ...(activate ? { active: 'llama.cpp' } : {}),
+          'llama.cpp': {
+            ...provider['llama.cpp'],
+            ...llama,
+          },
+        },
+      },
+      null,
+      2,
+    ) + '\n',
+  );
+  cached = null;
+}
+
 export function clearConfigCache(): void {
   cached = null;
 }
@@ -308,6 +352,12 @@ export function validateConfig(config: NanoConfig): ValidationError[] {
       }
       if (llama.model && typeof llama.model !== 'string') {
         errors.push({ field: 'provider.llama.cpp.model', message: 'Model must be a string' });
+      }
+      if (llama.serverPath !== undefined && typeof llama.serverPath !== 'string') {
+        errors.push({
+          field: 'provider.llama.cpp.serverPath',
+          message: 'Server path must be a string',
+        });
       }
     }
 
