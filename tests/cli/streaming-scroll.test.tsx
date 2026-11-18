@@ -1,5 +1,6 @@
 import React from 'react';
 import { render, Box, Text } from 'ink';
+import { render as renderInk } from 'ink-testing-library';
 import wrapAnsi from 'wrap-ansi';
 import { describe, expect, it, vi } from 'vitest';
 import { streamingPreview, StreamingMessage } from '../../src/cli/components/StreamingMessage.js';
@@ -7,13 +8,15 @@ import { Transcript } from '../../src/cli/components/Transcript.js';
 import { useRows } from '../../src/cli/hooks/useRows.js';
 import { useColumns } from '../../src/cli/hooks/useColumns.js';
 import type { Line } from '../../src/cli/types.js';
+import { markdownLineCount } from '../../src/cli/markdown.js';
+import { ApprovalPrompt } from '../../src/cli/components/ApprovalPrompt.js';
 
 describe('streaming preview', () => {
   it('shows the newest lines without modifying the complete reply', () => {
     const text = Array.from({ length: 100 }, (_, i) => `line-${i}`).join('\n');
     const preview = streamingPreview(text, 80, 24);
     expect(preview.truncated).toBe(true);
-    expect(preview.text.split('\n')).toHaveLength(8);
+    expect(preview.text.split('\n')).toHaveLength(15);
     expect(preview.text).toContain('line-99');
     expect(preview.text).not.toContain('line-0');
     expect(text.split('\n')).toHaveLength(100);
@@ -32,6 +35,46 @@ describe('streaming preview', () => {
     expect(streamingPreview('one\r\ntwo\r\nthree', 80, 3)).toMatchObject({
       text: 'three', limit: 1, truncated: true,
     });
+  });
+
+  it('uses the available terminal height instead of a fixed preview cap', () => {
+    expect(streamingPreview('line\n'.repeat(100), 80, 60).limit).toBe(51);
+    expect(streamingPreview('line\n'.repeat(100), 80, 24).limit).toBe(15);
+  });
+
+  it('uses rendered Markdown line counts so code blocks switch before their formatted output overflows', () => {
+    const markdown = `Intro\n\n\`\`\`ts\n${Array.from({ length: 10 }, (_, i) => `const value${i} = ${i};`).join('\n')}\n\`\`\``;
+    const preview = streamingPreview(markdown, 40, 16);
+    expect(markdownLineCount(markdown, 38)).toBeGreaterThan(preview.limit);
+    expect(preview.truncated).toBe(true);
+    expect(preview.text).toContain('const value9');
+  });
+
+  it('keeps the plain-text live tail explicit for Markdown-heavy replies', () => {
+    const ui = renderInk(
+      <StreamingMessage
+        text={`\`\`\`ts\n${Array.from({ length: 30 }, (_, i) => `const value${i} = ${i};`).join('\n')}\n\`\`\``}
+        columns={40}
+        rows={16}
+      />,
+    );
+    expect(ui.lastFrame()).toContain('Live tail (plain text)');
+    expect(ui.lastFrame()).toContain('const value29');
+  });
+
+  it('caps a large diff preview while keeping every approval option visible', () => {
+    const diff = [
+      '@@ -1,80 +1,80 @@',
+      ...Array.from({ length: 80 }, (_, i) => `+const generatedLine${i} = ${i};`),
+    ].join('\n');
+    const ui = renderInk(
+      <ApprovalPrompt request={{ tool: 'write_file', path: 'src/generated.ts', diff }} />,
+    );
+    expect(ui.lastFrame()).toContain('Do you want to proceed?');
+    expect(ui.lastFrame()).toContain('1. Yes');
+    expect(ui.lastFrame()).toContain("2. Yes, and don't ask again");
+    expect(ui.lastFrame()).toContain('3. No, and tell bonfire');
+    expect(ui.lastFrame()).not.toContain('generatedLine79');
   });
 });
 
@@ -81,7 +124,7 @@ describe('interactive terminal scrollback', () => {
         await settle();
       }
       expect(output).not.toMatch(/\u001b\[(?:2J|3J)/);
-      expect(output.match(/reply-0:/g)).toHaveLength(1);
+      expect(output).toContain('Live tail (plain text)');
       stdout.rows = 12; stdout.columns = 20; stdout.emit('resize');
       await settle();
       output = '';
@@ -89,6 +132,7 @@ describe('interactive terminal scrollback', () => {
       await settle();
       expect(output).not.toMatch(/\u001b\[(?:2J|3J)/);
       const complete: Line[] = [{ kind: 'assistant', text }];
+      output = '';
       ui.rerender(<StreamingHarness text="" lines={complete} />);
       await settle();
       const afterCommit = output;

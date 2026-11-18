@@ -248,7 +248,7 @@ export function ReconfigurePrompt({ existingConfig, onComplete, onCancel }: Reco
   const isDoneStep = isRemote && step === totalSteps - 1;
 
   return (
-    <Box flexDirection="column" padding={1} borderStyle="round" borderColor="cyan">
+    <Box flexDirection="column" padding={1} borderStyle="round" borderColor="cyan" flexShrink={0}>
       <Text bold color="cyan">⚙️  Configure Bonfire</Text>
       <Text dimColor>Step {step + 1}/{totalSteps} · Enter to continue · Esc to cancel</Text>
       
