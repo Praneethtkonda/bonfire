@@ -20,6 +20,7 @@ import {
   type LlamaCppProviderConfig,
 } from '../config.js';
 import { resetProvider } from '../agent/provider.js';
+import { bonfireRoot } from './bonfire-root.js';
 
 const MODEL_DIRECTORY = 'local-models';
 const DEFAULT_BASE_URL = 'http://127.0.0.1:8080/v1';
@@ -73,14 +74,14 @@ const defaultRuntime: LocalModelRuntime = {
 let managedServer: ManagedServer | null = null;
 let shuttingDown = false;
 
-export function localModelsDirectory(cwd: string): string {
-  return resolve(cwd, MODEL_DIRECTORY);
+export function localModelsDirectory(root: string = bonfireRoot()): string {
+  return resolve(root, MODEL_DIRECTORY);
 }
 
-export async function discoverLocalModels(cwd: string): Promise<LocalModel[]> {
-  const directory = localModelsDirectory(cwd);
+export async function discoverLocalModels(root: string = bonfireRoot()): Promise<LocalModel[]> {
+  const directory = localModelsDirectory(root);
   await mkdir(directory, { recursive: true });
-  const realCwd = await realpath(cwd);
+  const realCwd = await realpath(root);
   const realDirectory = await realpath(directory);
   if (!isWithin(realDirectory, realCwd)) {
     throw new Error(`The local model directory must stay inside the project: ${directory}`);
@@ -128,7 +129,7 @@ export async function findLlamaServer(
   );
   if (fromPath) return fromPath;
   const name = process.platform === 'win32' ? 'llama-server.exe' : 'llama-server';
-  for (const directory of [resolve(cwd, '.bonfire', 'llama.cpp'), localModelsDirectory(cwd)]) {
+  for (const directory of [resolve(cwd, '.bonfire', 'llama.cpp'), localModelsDirectory()]) {
     const found = await executablePath(resolve(directory, name), env, cwd);
     if (found) return found;
   }
@@ -372,7 +373,7 @@ export async function selectLocalModel(
 ): Promise<LocalModel> {
   if (shuttingDown) throw new Error('Bonfire is shutting down; model selection canceled.');
   if (signal?.aborted) throw new Error('Model selection canceled.');
-  const models = await discoverLocalModels(cwd);
+  const models = await discoverLocalModels();
   const index = /^\d+$/.test(modelIdOrIndex) ? Number(modelIdOrIndex) - 1 : -1;
   const model =
     index >= 0

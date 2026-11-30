@@ -5,6 +5,11 @@ import { join, basename, dirname } from 'node:path';
 import { createServer } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { clearConfigCache } from '../../src/config.js';
+import { bonfireRoot } from '../../src/providers/bonfire-root.js';
+vi.mock('../../src/providers/bonfire-root.js', async (original) => {
+  const actual = await original<typeof import('../../src/providers/bonfire-root.js')>();
+  return { bonfireRoot: vi.fn(actual.bonfireRoot) };
+});
 import {
   discoverLocalModels,
   findLlamaServer,
@@ -39,6 +44,7 @@ async function freePort(): Promise<number> {
 }
 
 async function configureProject(cwd: string, port: number): Promise<void> {
+  vi.mocked(bonfireRoot).mockReturnValue(cwd);
   await writeFile(
     join(cwd, 'bonfire.config.json'),
     JSON.stringify({
@@ -197,6 +203,23 @@ describe('llama-server resolution and arguments', () => {
 });
 
 describe('selectLocalModel', () => {
+  it('loads models from the Bonfire root while saving configuration to another project', async () => {
+    const root = await makeTempDir();
+    const project = await makeTempDir();
+    const port = await freePort();
+    await configureProject(project, port);
+    vi.mocked(bonfireRoot).mockReturnValue(root);
+    await mkdir(localModelsDirectory(root));
+    await writeFile(join(localModelsDirectory(root), 'shared.gguf'), 'model');
+    const { runtime, args } = runtimeFor(port);
+    await selectLocalModel(project, 'shared', process.env, runtime);
+    expect(args[0][args[0].indexOf('-m') + 1]).toBe(join(root, 'local-models', 'shared.gguf'));
+    expect(JSON.parse(await readFile(join(project, 'bonfire.config.json'), 'utf8'))
+      .provider['llama.cpp'].model).toBe('shared');
+    expect(await discoverLocalModels()).toEqual([
+      expect.objectContaining({ modelId: 'shared' }),
+    ]);
+  });
   it('starts the selected model, persists project config, and replaces its managed process', async () => {
     const cwd = await makeTempDir();
     const port = await freePort();

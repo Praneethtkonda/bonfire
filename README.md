@@ -147,9 +147,10 @@ saved source changes without rebuilding or changing directories. An already
 running session is not hot-reloaded. Keep the checkout and its dependencies
 installed; run `npm install` again when dependencies change.
 
-The launcher preserves your working directory: `local-models/`,
-`bonfire.config.json`, and `.bonfire/llama.cpp/` belong to the project where
-you run `bonfire`, **not automatically to the linked Bonfire checkout**.
+The launcher preserves your working directory for coding operations,
+`bonfire.config.json`, and `.bonfire/llama.cpp/`. Model weights are shared:
+put them in `<Bonfire checkout>/local-models/`, regardless of where you run
+`bonfire`.
 
 Published npm installs still run the compiled build. Installing the published
 package globally again replaces the local link; rerun `npm run link:local`
@@ -191,8 +192,9 @@ Or configure manually in your config file (see below).
 
 ### Choose a local GGUF model
 
-Bonfire discovers GGUF files placed directly in a `local-models/` folder in
-the directory where you launch it. Run `/models`, use **Up/Down** to choose a
+Bonfire discovers GGUF files placed directly in `<Bonfire installation>/local-models/`,
+not the terminal's current directory. For a cloned repo, use the folder beside
+Bonfire's `package.json`. Run `/models`, use **Up/Down** to choose a
 model, and press **Enter** to load it (**Esc** cancels).
 
 Bonfire automatically finds llama-server using your configured path, PATH,
@@ -227,7 +229,8 @@ for confirmation. Downloads are SHA-256 checked, the executable is tested with
 Unsupported platforms can configure an existing executable. Linux prebuilt
 binaries target Ubuntu and may not work on every distribution.
 
-No models are downloaded. Your GGUF files remain in `local-models/`.
+No models are downloaded. Your GGUF files remain in the shared installation
+`local-models/` folder. Project config and server installations remain project-local.
 You can still bypass the keyboard picker with:
 `/models 1` (or `/models <model-id>`).
 Bonfire starts its own llama.cpp server with `--jinja`, waits for readiness, and

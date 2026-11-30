@@ -381,7 +381,7 @@ export function App({ firstRun = false }: AppProps) {
         ) : modelPicker ? (
           <ChoicePrompt
             title="Choose a local GGUF model"
-            detail={localModelsDirectory(cwd)}
+            detail={localModelsDirectory()}
             choices={modelPicker.models.map((model, index) => ({
               value: String(index + 1),
               label: `${index + 1}. ${model.name} - ${formatModelSize(model.size)}${model.modelId === modelPicker.current ? ' (configured)' : ''}`,

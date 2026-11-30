@@ -8,6 +8,8 @@ import type { Line } from '../../src/cli/types.js';
 import type { CommandContext } from '../../src/cli/commands/types.js';
 import { modelsCommand } from '../../src/cli/commands/models.js';
 import { runSlashCommand } from '../../src/cli/commands/index.js';
+import { bonfireRoot } from '../../src/providers/bonfire-root.js';
+vi.mock('../../src/providers/bonfire-root.js', () => ({ bonfireRoot: vi.fn() }));
 
 vi.mock('../../src/providers/local-models.js', async (original) => ({
   ...await original<typeof import('../../src/providers/local-models.js')>(),
@@ -21,6 +23,7 @@ async function createContext(): Promise<{
   lines: Line[];
 }> {
   temporaryDirectory = await mkdtemp(join(tmpdir(), 'bonfire-models-command-'));
+  vi.mocked(bonfireRoot).mockReturnValue(temporaryDirectory);
   const lines: Line[] = [];
   const context: CommandContext = {
     cwd: temporaryDirectory,

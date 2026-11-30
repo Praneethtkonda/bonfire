@@ -18,9 +18,9 @@ Bonfire-managed server. See the README for usage.
 - Published packages omit source and run `dist/cli/bin.js` instead.
 - Missing source-runtime dependencies or entry points produce explicit errors,
   never silently run an outdated build.
-- Preserve the caller's working directory. Models, project config, and
-  llama.cpp installations remain relative to that directory. Launching from
-  another project does not automatically reuse the checkout's model folder.
+- Preserve the caller's working directory for coding, project config, and
+  llama.cpp installations. Models are shared from `<Bonfire installation>/local-models/`;
+  launching from another project reuses the same checkout's model folder.
 - Linking replaces the global command for this package. A later global npm
   installation can replace the link; rerun `npm run link:local` to restore it.
 - The checkout must remain at its linked location with dependencies installed.
@@ -60,7 +60,7 @@ compatibility with every GGUF file or hardware configuration.
 Command: `/models`.
 
 1. The user places one or more `.gguf` files in `local-models/` under the
-   Bonfire launch directory.
+   Bonfire installation/checkout root (beside its `package.json`).
 2. The user runs `/models`.
 3. Bonfire lists discovered models by filename, size, and configured status.
 4. The user selects with Up/Down and Enter; Esc cancels without loading a model.
@@ -81,7 +81,8 @@ and extension. Do not silently fall back to another provider/model.
 
 ## Model directory and discovery
 
-- Default scan directory: `<Bonfire launch directory>/local-models/`.
+- Default scan directory: `<Bonfire installation root>/local-models/`, resolved
+  from Bonfire's source module or bundled entry, never the terminal's directory.
 - Recognize regular files with a case-insensitive `.gguf` extension.
 - Initially scan only the directory's direct children; do not recursively walk
   arbitrary folders.
@@ -93,8 +94,8 @@ and extension. Do not silently fall back to another provider/model.
   show its resolved location.
 - Keep large model files out of version control; `local-models/` is gitignored.
 
-The first version uses the project/launch-directory location stated above.
-Global model storage and configurable search paths are out of scope.
+One installation shares its model directory across all caller projects.
+Configurable search paths and automatic copying of existing weights are out of scope.
 
 ## llama.cpp server configuration and lifecycle
 
@@ -281,7 +282,7 @@ must not imply that this label independently verifies loaded weights.
 
 ## Implemented choices and limitations
 
-- Model files and the selected provider are project-local.
+- Model files are installation-local/shared; the selected provider is project-local.
 - A configured executable path takes precedence; otherwise, PATH is searched.
 - Startup uses conservative options (`--jinja`, loopback host, configured port,
   model path and alias). Hardware-specific GPU/context/cache flags are not

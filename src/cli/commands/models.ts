@@ -24,13 +24,13 @@ export const modelsCommand: SlashCommand = {
     try {
       if (!selection) {
         const [models, config] = await Promise.all([
-          discoverLocalModels(ctx.cwd),
+          discoverLocalModels(),
           loadConfig(ctx.cwd),
         ]);
         if (models.length === 0) {
           ctx.appendLines({
             kind: 'assistant',
-            text: `No GGUF models found.\nAdd .gguf files directly to:\n${localModelsDirectory(ctx.cwd)}\n\nThen run /models again.`,
+            text: `No GGUF models found.\nAdd .gguf files directly to:\n${localModelsDirectory()}\n\nThen run /models again.`,
           });
           return;
         }
