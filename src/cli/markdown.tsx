@@ -1,5 +1,6 @@
 import React from 'react';
 import { Box, Text } from 'ink';
+import wrapAnsi from 'wrap-ansi';
 import { theme } from './theme.js';
 
 /**
@@ -349,4 +350,42 @@ export function Markdown({ text }: { text: string }) {
       ))}
     </Box>
   );
+}
+
+/** Count the wrapped rows produced by Markdown blocks at the given width. */
+export function markdownLineCount(text: string, width: number): number {
+  const available = Math.max(1, width);
+  const wrapped = (value: string, columns = available) =>
+    wrapAnsi(stripInline(value), Math.max(1, columns), { hard: true, trim: false })
+      .split('\n').length;
+  const blocks = parseBlocks(text);
+  return blocks.reduce((total, block, index) => {
+    let rows = 1;
+    switch (block.type) {
+      case 'heading':
+      case 'paragraph':
+        rows = wrapped(block.text);
+        break;
+      case 'code':
+        rows = block.lines.reduce((sum, line) => sum + wrapped(line, available - 4), 0);
+        rows = Math.max(1, rows);
+        break;
+      case 'list':
+        rows = block.items.reduce(
+          (sum, item) => sum + wrapped(item.text, available - 4 - item.depth * 2),
+          0,
+        );
+        break;
+      case 'quote':
+        rows = wrapped(block.text, available - 2);
+        break;
+      case 'table':
+        rows = 2 + block.rows.reduce((sum, row) => sum + wrapped(row.join(' │ ')), 0);
+        break;
+      case 'rule':
+        rows = 1;
+        break;
+    }
+    return total + rows + (index > 0 ? 1 : 0);
+  }, 0);
 }

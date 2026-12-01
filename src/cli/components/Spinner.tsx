@@ -45,7 +45,7 @@ export function Spinner({
   const sub = detail ?? (reasoning ? reasoningTail(reasoning, Math.max(20, columns - 10)) : '');
 
   return (
-    <Box flexDirection="column" marginTop={1}>
+    <Box flexDirection="column" marginTop={1} flexShrink={0}>
       <Text>
         <Text color={theme.spinner}>{FRAMES[frame % FRAMES.length]} </Text>
         <Text color={theme.spinner}>{label}</Text>
