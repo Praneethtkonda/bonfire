@@ -19,7 +19,8 @@ vi.mock('../../src/providers/local-models.js', async (original) => ({
   discoverLocalModels: vi.fn(), findLlamaServer: vi.fn(), selectLocalModel: vi.fn(),
 }));
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+const waitForFrame = (ui: ReturnType<typeof render>, text: string) =>
+  vi.waitFor(() => expect(ui.lastFrame()).toContain(text));
 const send = vi.fn(async () => {});
 beforeEach(() => {
   vi.mocked(loadConfig).mockResolvedValue({ provider: { active: 'ollama' } });
@@ -44,27 +45,34 @@ afterEach(() => { cleanup(); vi.resetAllMocks(); });
 describe('model picker App integration', () => {
   it('handles /models locally and loads the arrow-key choice without an LLM request', async () => {
     const ui = render(<App />);
-    await settle();
+    await waitForFrame(ui, 'Try');
     expect(findLlamaServer).not.toHaveBeenCalled();
-    ui.stdin.write('/models'); await settle();
-    ui.stdin.write('\r'); await settle();
-    expect(ui.lastFrame()).toContain('Choose a local GGUF model');
-    ui.stdin.write('\u001B[B'); await settle();
-    expect(ui.lastFrame()).toContain('> 2. second.gguf');
-    ui.stdin.write('\r'); await settle();
-    expect(selectLocalModel).toHaveBeenCalledWith(
+    ui.stdin.write('/models');
+    await waitForFrame(ui, '/models');
+    ui.stdin.write('\r');
+    await waitForFrame(ui, 'Choose a local GGUF model');
+    ui.stdin.write('\u001B[B');
+    await waitForFrame(ui, '> 2. second.gguf');
+    ui.stdin.write('\r');
+    await vi.waitFor(() => expect(selectLocalModel).toHaveBeenCalledWith(
       process.cwd(), '2', process.env, undefined, expect.any(AbortSignal),
-    );
+    ));
+    await vi.waitFor(() => expect(saveProjectLlamaConfig).toHaveBeenCalled());
     expect(saveProjectLlamaConfig).toHaveBeenCalledWith(process.cwd(), { serverPath: process.execPath }, false);
     expect(send).not.toHaveBeenCalled();
   });
   it('Esc closes the picker without exiting the App or selecting a model', async () => {
     const ui = render(<App />);
-    await settle(); ui.stdin.write('/models'); await settle();
-    ui.stdin.write('\r'); await settle();
-    ui.stdin.write('\u001B'); await settle();
-    expect(ui.lastFrame()).not.toContain('Choose a local GGUF model');
-    expect(ui.lastFrame()).toContain('Try');
+    await waitForFrame(ui, 'Try');
+    ui.stdin.write('/models');
+    await waitForFrame(ui, '/models');
+    ui.stdin.write('\r');
+    await waitForFrame(ui, 'Choose a local GGUF model');
+    ui.stdin.write('\u001B');
+    await vi.waitFor(() => {
+      expect(ui.lastFrame()).not.toContain('Choose a local GGUF model');
+      expect(ui.lastFrame()).toContain('Try');
+    });
     expect(selectLocalModel).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
   });
@@ -72,10 +80,9 @@ describe('model picker App integration', () => {
     vi.mocked(loadConfig).mockResolvedValue({ provider: { active: 'llama.cpp' } });
     vi.mocked(findLlamaServer).mockRejectedValue(new LlamaServerNotFoundError('Server not found'));
     const ui = render(<App />);
-    await settle();
-    expect(ui.lastFrame()).toContain('llama.cpp setup');
-    ui.stdin.write('\r'); await settle();
-    expect(ui.lastFrame()).not.toContain('llama.cpp setup');
+    await waitForFrame(ui, 'llama.cpp setup');
+    ui.stdin.write('\r');
+    await vi.waitFor(() => expect(ui.lastFrame()).not.toContain('llama.cpp setup'));
     expect(selectLocalModel).not.toHaveBeenCalled();
     expect(saveProjectLlamaConfig).not.toHaveBeenCalled();
   });

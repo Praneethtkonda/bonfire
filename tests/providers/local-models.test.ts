@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { chmod, mkdtemp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, mkdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, basename, dirname } from 'node:path';
 import { createServer } from 'node:net';
@@ -23,7 +23,7 @@ import {
 const temporaryDirectories: string[] = [];
 
 async function makeTempDir(): Promise<string> {
-  const directory = await mkdtemp(join(tmpdir(), 'bonfire-local-models-'));
+  const directory = await realpath(await mkdtemp(join(tmpdir(), 'bonfire-local-models-')));
   temporaryDirectories.push(directory);
   return directory;
 }
