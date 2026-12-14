@@ -37,6 +37,20 @@ describe('validateConfig', () => {
       expect(errors).toHaveLength(0);
     });
 
+    it('should reject a non-string llama.cpp server path', () => {
+      const config: NanoConfig = {
+        provider: {
+          'llama.cpp': {
+            serverPath: 123 as unknown as string,
+          },
+        },
+      };
+      expect(validateConfig(config)).toContainEqual({
+        field: 'provider.llama.cpp.serverPath',
+        message: 'Server path must be a string',
+      });
+    });
+
     it('should accept valid remote config', () => {
       const config: NanoConfig = {
         provider: {

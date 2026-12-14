@@ -132,6 +132,31 @@ bonfire
 
 On first run, bonfire will guide you through a quick setup. Choose your provider (ollama, llama.cpp, or remote), and you're ready to go.
 
+### Run the latest local checkout from any directory
+
+After cloning the repo, run these once **inside the checkout**:
+
+```bash
+npm install
+npm run link:local
+```
+
+Then run `bonfire` from any terminal directory. The global command points to
+this checkout and loads its current source, so restarting Bonfire picks up
+saved source changes without rebuilding or changing directories. An already
+running session is not hot-reloaded. Keep the checkout and its dependencies
+installed; run `npm install` again when dependencies change.
+
+The launcher preserves your working directory for coding operations,
+`bonfire.config.json`, and `.bonfire/llama.cpp/`. Model weights are shared:
+put them in `<Bonfire checkout>/local-models/`, regardless of where you run
+`bonfire`.
+
+Published npm installs still run the compiled build. Installing the published
+package globally again replaces the local link; rerun `npm run link:local`
+inside the checkout to restore it. No automatic Git pulls or package updates
+are performed.
+
 ### Using Ollama (recommended for Mac/Linux)
 
 ```bash
@@ -172,6 +197,61 @@ See [the terminal scrolling spec](docs/terminal-streaming-scroll-spec.md).
 - `/codemap build` — kick off the first summarization pass (slow once; it reads every file)
 - `read README.md and summarize what this project does`
 - `/help` — every slash command at a glance
+
+### Choose a local GGUF model
+
+Bonfire discovers GGUF files placed directly in `<Bonfire installation>/local-models/`,
+not the terminal's current directory. For a cloned repo, use the folder beside
+Bonfire's `package.json`. Run `/models`, use **Up/Down** to choose a
+model, and press **Enter** to load it (**Esc** cancels).
+
+Bonfire automatically finds llama-server using your configured path, PATH,
+the project-local installation, the model folder, or direct `llama-*` folders
+in your Downloads directory. A discovered executable is saved in the project's
+config. You can also set it explicitly in `bonfire.config.json`:
+
+```json
+{
+  "provider": {
+    "llama.cpp": {
+      "serverPath": "C:\\path\\to\\llama-server.exe",
+      "baseURL": "http://127.0.0.1:8081/v1"
+    }
+  }
+}
+```
+
+If no executable is available, guided setup asks whether to continue without
+configuration, configure an existing executable, or install an official
+llama.cpp release into `<project>/.bonfire/llama.cpp/`. This prompt also appears
+at startup when the active provider is llama.cpp, and after switching to that
+provider in `/reconfigure`. Ollama and remote-provider startup is unaffected.
+
+Installation recommends a CUDA build when the NVIDIA driver reports a
+compatible CUDA version, otherwise CPU (or native Metal on Apple Silicon).
+You can choose CPU instead of CUDA. CUDA runtime libraries are included.
+Setup prefers compatible stable binaries. If only official prerelease
+binaries are available, it clearly labels them **PRERELEASE** before asking
+for confirmation. Downloads are SHA-256 checked, the executable is tested with
+`--version`, and the selected version is pinned rather than silently updated.
+Unsupported platforms can configure an existing executable. Linux prebuilt
+binaries target Ubuntu and may not work on every distribution.
+
+No models are downloaded. Your GGUF files remain in the shared installation
+`local-models/` folder. Project config and server installations remain project-local.
+You can still bypass the keyboard picker with:
+`/models 1` (or `/models <model-id>`).
+Bonfire starts its own llama.cpp server with `--jinja`, waits for readiness, and
+uses the chosen model for later requests. It stops only servers it started;
+if the configured port is already in use, stop that server yourself or choose
+another port in `baseURL`. Managed servers are stopped when Bonfire exits.
+Model selection is saved in the project-level `bonfire.config.json`. The
+`local-models/` directory is gitignored because model files are large.
+
+Run `npm run test:models` for model discovery, keyboard interaction, guided
+setup, download verification, process lifecycle tests, and coverage. It enforces
+minimum coverage of 85% lines, 80% statements, 70% branches, and 75% functions.
+The HTML report is written to `.bonfire/test-coverage/index.html`.
 
 ---
 
@@ -273,6 +353,8 @@ Edit `config.json` at the path above directly, or use `/reconfigure` for the int
 ```
 
 `${ENV_VAR}` references inside any provider field, MCP env, or MCP headers are expanded at startup. Bump `codemap.concurrency` if you're driving a fast remote API — a local Ollama is fine at the default 3.
+
+Bonfire includes the configured provider and model ID in the system prompt so the assistant can describe its setup accurately. A model ID is only the name sent to the endpoint; it does not prove which model weights or service actually answered. For local or OpenAI-compatible endpoints, verify the server and its loaded model independently.
 
 #### Context window
 
@@ -410,6 +492,7 @@ Type these inside the bonfire TUI:
 | `/add-dir <path>` | Grant access to a sibling project |
 | `/config` | Show current configuration |
 | `/reconfigure` | Interactive reconfiguration TUI |
+| `/models` | Choose a local GGUF with arrow keys; guided llama.cpp setup if needed |
 | `/exit`, `/quit`, `esc` | Leave |
 
 During an approval prompt: pick an option with ↑/↓ + Enter or its number, or press `y` = yes, `n` = no, `a` = always for the rest of the session. `a` works for shell commands, file edits and MCP tool calls alike; `/sessions new` clears everything you've remembered.

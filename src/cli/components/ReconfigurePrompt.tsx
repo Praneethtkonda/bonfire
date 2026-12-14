@@ -209,6 +209,9 @@ export function ReconfigurePrompt({ existingConfig, onComplete, onCancel }: Reco
       'llama.cpp': {
         baseURL: provider === 'llama.cpp' ? finalBaseURL : (existingConfig.provider?.['llama.cpp']?.baseURL || 'http://127.0.0.1:8080/v1'),
         model: provider === 'llama.cpp' ? finalModel : (existingConfig.provider?.['llama.cpp']?.model || 'unsloth/Qwen3.6-35B-A3B'),
+        ...(existingConfig.provider?.['llama.cpp']?.serverPath
+          ? { serverPath: existingConfig.provider['llama.cpp'].serverPath }
+          : {}),
       },
     };
 

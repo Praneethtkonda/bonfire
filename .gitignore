@@ -8,3 +8,6 @@ debug.log
 
 # project-local config (use bonfire.config.example.json as the template)
 bonfire.config.json
+
+# Local model weights are large and should not be committed.
+/local-models/

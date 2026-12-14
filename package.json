@@ -26,10 +26,11 @@
   },
   "type": "module",
   "bin": {
-    "bonfire": "./dist/cli/bin.js"
+    "bonfire": "./scripts/bonfire.mjs"
   },
   "files": [
     "dist",
+    "scripts/bonfire.mjs",
     "README.md",
     "LICENSE",
     "bonfire.config.example.json"
@@ -41,8 +42,10 @@
     "build": "tsup",
     "dev": "tsx watch src/cli/bin.tsx",
     "start": "tsx src/cli/bin.tsx",
+    "link:local": "npm link",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:models": "vitest run tests/providers/local-models.test.ts tests/providers/llama-setup.test.ts tests/cli/model-picker.test.tsx tests/cli/models-command.test.ts tests/cli/models-app.test.tsx --coverage --coverage.include=src/providers/{local-models,llama-setup}.ts --coverage.include=src/cli/{commands/models.ts,components/ChoicePrompt.tsx,components/LlamaSetupPrompt.tsx} --coverage.reportsDirectory=.bonfire/test-coverage --coverage.thresholds.lines=85 --coverage.thresholds.statements=80 --coverage.thresholds.branches=70 --coverage.thresholds.functions=75",
     "test:watch": "vitest",
     "prepublishOnly": "npm run typecheck && npm run build"
   },
@@ -50,6 +53,8 @@
     "access": "public"
   },
   "dependencies": {
+    "extract-zip": "^2.0.1",
+    "tar": "^7.5.7",
     "wrap-ansi": "^10.0.0",
     "@ai-sdk/mcp": "^2.0.97",
     "@ai-sdk/openai-compatible": "^3.0.90",
@@ -63,6 +68,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@vitest/coverage-v8": "4.1.10",
     "@types/diff": "^8.0.0",
     "@types/node": "^26.2.0",
     "@types/react": "^19.2.18",
